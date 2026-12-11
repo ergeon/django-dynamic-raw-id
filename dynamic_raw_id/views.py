@@ -50,10 +50,6 @@ def label_view(  # noqa: PLR0913 Too Many arguments
     if not model_admin.has_view_permission(request):
         return HttpResponseForbidden()
 
-    # Check 'view' permission
-    if not request.user.has_perm(f"{app_name}.view_{model_name}"):
-        return HttpResponseForbidden()
-
     try:
         if multi:
             model_template = f"dynamic_raw_id/{app_name}/multi_{model_name}.html"

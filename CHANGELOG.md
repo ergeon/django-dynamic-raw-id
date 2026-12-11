@@ -1,5 +1,10 @@
 # Changelog
 
+## v4.7 (2026-12-11)
+
+- The label view leaves view access to the ModelAdmin's `has_view_permission`,
+  so admins that grant it without Django permissions get labels again.
+
 ## v4.6 (2026-10-15)
 
 - Django 5.2 compatibility and tests.

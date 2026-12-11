@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from django.contrib import admin
 from django.contrib.auth.models import User
 from django.urls import reverse
 from pytest_django.asserts import assertContains
@@ -113,6 +114,28 @@ def test_labelview_no_permission(
         get_labelview_url(multi=True), {"id": sample_obj.pk}, follow=True
     )
     assert response.status_code == 403
+
+
+@pytest.mark.parametrize("multi", [False, True])
+def test_labelview_model_admin_grants_view(
+    client: Client,
+    staff_user: User,
+    sample_obj: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    multi: bool,
+) -> None:
+    """
+    The ModelAdmin decides view access, so a staff user it admits gets the label
+    without holding the Django view permission.
+    """
+    monkeypatch.setattr(
+        admin.site._registry[ModelToTest],
+        "has_view_permission",
+        lambda request, obj=None: request.user.is_staff,
+    )
+    client.force_login(staff_user)
+    response = client.get(get_labelview_url(multi=multi), {"id": sample_obj.pk})
+    assert response.status_code == 200
 
 
 def test_labelview(admin_client: Client, sample_obj: Any) -> None:

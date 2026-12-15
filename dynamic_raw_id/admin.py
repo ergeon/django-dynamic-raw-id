@@ -2,8 +2,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from django.contrib.admin.options import BaseModelAdmin
-
 from .widgets import DynamicRawIDMultiIdWidget, DynamicRawIDWidget
 
 if TYPE_CHECKING:
@@ -12,7 +10,7 @@ if TYPE_CHECKING:
     from django.http import HttpRequest
 
 
-class DynamicRawIDMixin(BaseModelAdmin):
+class DynamicRawIDMixin:
     dynamic_raw_id_fields = ()
 
     def formfield_for_foreignkey(

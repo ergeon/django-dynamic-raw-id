@@ -3,7 +3,7 @@ from urllib.parse import urlencode
 
 from django import forms
 from django.contrib.admin import widgets
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 from django.utils.encoding import force_str
 
 if TYPE_CHECKING:
@@ -20,14 +20,19 @@ class DynamicRawIDWidget(widgets.ForeignKeyRawIdWidget):
 
         attrs.setdefault("class", "vForeignKeyRawIdAdminField")
 
+        try:
+            related_url = reverse(
+                f"admin:{app_name}_{model_name}_changelist",
+                current_app=self.admin_site.name,
+            )
+        except NoReverseMatch:
+            related_url = None
+
         context.update(
             name=name,
             app_name=app_name,
             model_name=model_name,
-            related_url=reverse(
-                f"admin:{app_name}_{model_name}_changelist",
-                current_app=self.admin_site.name,
-            ),
+            related_url=related_url,
             url=f"?{urlencode(self.url_parameters())}",
         )
         return context

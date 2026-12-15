@@ -1,5 +1,14 @@
 # Changelog
 
+## v4.7 (2026-12-11)
+
+- The label view leaves view access to the ModelAdmin's `has_view_permission`,
+  so admins that grant it without Django permissions get labels again.
+- `DynamicRawIDMixin` is a plain mixin again, so it no longer forces an MRO
+  conflict on admins that repeat a mixin before `ModelAdmin`.
+- The widget renders without a lookup URL when the related model has no
+  changelist in the admin site, instead of raising `NoReverseMatch`.
+
 ## v4.6 (2026-10-15)
 
 - Django 5.2 compatibility and tests.

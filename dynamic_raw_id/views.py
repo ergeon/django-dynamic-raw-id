@@ -53,15 +53,18 @@ def label_view(  # noqa: PLR0913 Too Many arguments
     try:
         if multi:
             model_template = f"dynamic_raw_id/{app_name}/multi_{model_name}.html"
-            objs = model.objects.filter(pk__in=object_list)
+            objs = model_admin.get_queryset(request).filter(pk__in=object_list)
             objects = [
                 (obj, reverse(f"{admin_site_name}:{app_name}_{model_name}_change", args=[obj.pk]))
                 for obj in objs
+                if model_admin.has_view_permission(request, obj)
             ]
             extra_context = {template_object_name: objects}
         else:
             model_template = f"dynamic_raw_id/{app_name}/{model_name}.html"
-            obj = model.objects.get(pk=object_list[0])
+            obj = model_admin.get_queryset(request).get(pk=object_list[0])
+            if not model_admin.has_view_permission(request, obj):
+                raise model.DoesNotExist
             change_url = reverse(f"{admin_site_name}:{app_name}_{model_name}_change", args=[obj.pk])
             extra_context = {template_object_name: (obj, change_url)}
 

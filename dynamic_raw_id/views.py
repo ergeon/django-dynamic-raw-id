@@ -1,6 +1,7 @@
 from django.apps import apps
 from django.conf import settings
 from django.contrib.auth.decorators import user_passes_test
+from django.core.exceptions import ObjectDoesNotExist
 from django.http import (
     HttpRequest,
     HttpResponse,
@@ -75,7 +76,8 @@ def label_view(  # noqa: PLR0913 Too Many arguments
     except ValueError:
         msg = "ValueError during lookup"
         return HttpResponseBadRequest(msg)
-    except model.DoesNotExist:
+    # Not model.DoesNotExist: a proxy's ModelAdmin may return its parent's rows.
+    except ObjectDoesNotExist:
         msg = "Model instance does not exist"
         return HttpResponseBadRequest(msg)
 

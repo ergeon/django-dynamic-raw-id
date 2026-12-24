@@ -188,6 +188,22 @@ def test_labelview_hides_rows_the_model_admin_hides(
         assertNotContains(response, change_url(hidden))
 
 
+def test_labelview_missing_row_of_another_model(
+    admin_client: Client, sample_obj: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    A proxy's ModelAdmin may return its parent model's rows, whose `DoesNotExist`
+    the proxy's own doesn't cover.
+    """
+    monkeypatch.setattr(
+        admin.site._registry[ModelToTest],
+        "get_queryset",
+        lambda request: User.objects.none(),
+    )
+    response = admin_client.get(get_labelview_url(), {"id": sample_obj.pk})
+    assert response.status_code == 400
+
+
 @pytest.mark.parametrize("multi", [False, True])
 def test_labelview_skips_changelist_prefetches(
     admin_client: Client,

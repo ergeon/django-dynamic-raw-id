@@ -11,6 +11,8 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from django.contrib import admin
 from django.contrib.auth.models import User
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from pytest_django.asserts import assertContains, assertNotContains
 
@@ -184,6 +186,30 @@ def test_labelview_hides_rows_the_model_admin_hides(
         response = get_label(f"{sample_obj.pk},{hidden.pk}")
         assertContains(response, change_url(sample_obj))
         assertNotContains(response, change_url(hidden))
+
+
+@pytest.mark.parametrize("multi", [False, True])
+def test_labelview_skips_changelist_prefetches(
+    admin_client: Client,
+    sample_obj: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    django_assert_num_queries: Any,
+    multi: bool,
+) -> None:
+    """
+    Prefetches the ModelAdmin adds for its changelist don't run for a label.
+    """
+    url = get_labelview_url(multi=multi)
+    with CaptureQueriesContext(connection) as plain:
+        admin_client.get(url, {"id": sample_obj.pk})
+
+    monkeypatch.setattr(
+        admin.site._registry[ModelToTest],
+        "get_queryset",
+        lambda request: ModelToTest.objects.prefetch_related("rawid_many"),
+    )
+    with django_assert_num_queries(len(plain)):
+        admin_client.get(url, {"id": sample_obj.pk})
 
 
 def test_labelview(admin_client: Client, sample_obj: Any) -> None:

@@ -5,6 +5,7 @@
 - The label view reads rows through the ModelAdmin's `get_queryset` and checks
   `has_view_permission` on each, so it no longer shows the label of a row the
   admin hides. A hidden row is answered like a missing one.
+  The queryset's prefetches are dropped, since a label doesn't need them.
 
 ## v4.7 (2026-12-11)
 

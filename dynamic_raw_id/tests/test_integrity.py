@@ -11,8 +11,10 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from django.contrib import admin
 from django.contrib.auth.models import User
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from pytest_django.asserts import assertContains
+from pytest_django.asserts import assertContains, assertNotContains
 
 from dynamic_raw_id.tests.testapp.models import (
     CharPrimaryKeyModel,
@@ -136,6 +138,94 @@ def test_labelview_model_admin_grants_view(
     client.force_login(staff_user)
     response = client.get(get_labelview_url(multi=multi), {"id": sample_obj.pk})
     assert response.status_code == 200
+
+
+@pytest.mark.parametrize("multi", [False, True])
+@pytest.mark.parametrize("hidden_by", ["get_queryset", "has_view_permission"])
+def test_labelview_hides_rows_the_model_admin_hides(
+    admin_client: Client,
+    sample_obj: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    hidden_by: str,
+    multi: bool,
+) -> None:
+    """
+    A row the ModelAdmin leaves out of its queryset, or refuses per object, is
+    answered like a missing one. Other rows keep their label.
+    """
+    hidden = ModelToTest.objects.create(
+        rawid_fk=sample_obj.rawid_fk,
+        rawid_fk_limited=sample_obj.rawid_fk_limited,
+        dynamic_raw_id_fk=sample_obj.dynamic_raw_id_fk,
+        dynamic_raw_id_fk_limited=sample_obj.dynamic_raw_id_fk_limited,
+        dynamic_raw_id_fk_int_pk=sample_obj.dynamic_raw_id_fk_int_pk,
+        dynamic_raw_id_fk_char_pk=sample_obj.dynamic_raw_id_fk_char_pk,
+        dynamic_raw_id_fk_uuid_pk=sample_obj.dynamic_raw_id_fk_uuid_pk,
+    )
+    replacement = {
+        "get_queryset": lambda request: ModelToTest.objects.exclude(pk=hidden.pk),
+        "has_view_permission": lambda request, obj=None: obj != hidden,
+    }[hidden_by]
+    monkeypatch.setattr(admin.site._registry[ModelToTest], hidden_by, replacement)
+
+    def get_label(ids: str) -> Any:
+        return admin_client.get(get_labelview_url(multi=multi), {"id": ids})
+
+    def change_url(obj: Any) -> str:
+        return reverse("admin:testapp_modeltotest_change", args=[obj.pk])
+
+    assertContains(get_label(str(sample_obj.pk)), change_url(sample_obj))
+
+    refused = get_label(str(hidden.pk))
+    missing = get_label("123456")
+    assert (refused.status_code, refused.content) == (
+        missing.status_code,
+        missing.content,
+    )
+    if multi:
+        response = get_label(f"{sample_obj.pk},{hidden.pk}")
+        assertContains(response, change_url(sample_obj))
+        assertNotContains(response, change_url(hidden))
+
+
+def test_labelview_missing_row_of_another_model(
+    admin_client: Client, sample_obj: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    A proxy's ModelAdmin may return its parent model's rows, whose `DoesNotExist`
+    the proxy's own doesn't cover.
+    """
+    monkeypatch.setattr(
+        admin.site._registry[ModelToTest],
+        "get_queryset",
+        lambda request: User.objects.none(),
+    )
+    response = admin_client.get(get_labelview_url(), {"id": sample_obj.pk})
+    assert response.status_code == 400
+
+
+@pytest.mark.parametrize("multi", [False, True])
+def test_labelview_skips_changelist_prefetches(
+    admin_client: Client,
+    sample_obj: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    django_assert_num_queries: Any,
+    multi: bool,
+) -> None:
+    """
+    Prefetches the ModelAdmin adds for its changelist don't run for a label.
+    """
+    url = get_labelview_url(multi=multi)
+    with CaptureQueriesContext(connection) as plain:
+        admin_client.get(url, {"id": sample_obj.pk})
+
+    monkeypatch.setattr(
+        admin.site._registry[ModelToTest],
+        "get_queryset",
+        lambda request: ModelToTest.objects.prefetch_related("rawid_many"),
+    )
+    with django_assert_num_queries(len(plain)):
+        admin_client.get(url, {"id": sample_obj.pk})
 
 
 def test_labelview(admin_client: Client, sample_obj: Any) -> None:
